@@ -596,7 +596,7 @@ async function saveFile(name,data){if(DL){try{await DL.save({filename:name,data}
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.k);toast.k=setTimeout(()=>e.hidden=true,2400)}
 const mem=id=>S.members.find(x=>x.id===id)||{name:'?',c:'#ccc'};
 const shopOf=id=>S.shops.find(x=>x.id===id)||{name:'（已刪除的店家）',cat:''};
-const avatar=(id,size=28)=>{const u=mem(id);return `<span class="av" style="width:${size}px;height:${size}px;background:${u.c}">${u.img?`<img src="${esc(u.img)}" alt="">`:esc(u.name.slice(-1))}</span>`};
+const avatar=(id,size=28)=>{const u=mem(id);return `<span class="av" style="width:${size}px;height:${size}px;background:${u.c}">${u.img?`<img src="${esc(u.img)}" alt="">`:esc(/^[A-Za-z]/.test(u.name)?u.name[0].toUpperCase():u.name.slice(-1))}</span>`};
 const stars=n=>n?'★'.repeat(n)+'☆'.repeat(5-n):'';
 
 /* ---------- pages ---------- */
@@ -1007,8 +1007,12 @@ $('#meBtn').onclick=()=>{const m=$('#menu');m.hidden=!m.hidden;if(m.hidden)retur
   $('#logout').onclick=()=>{m.hidden=true;logout()};
   if($('#allowBtn'))$('#allowBtn').onclick=()=>{m.hidden=true;openAllow()};
   $('#avIn').onchange=async e=>{const f=e.target.files[0];if(f){mem(S.me).img=await shrink(f,200);save();rerenderAll();m.hidden=true}};
-  $('#rename').onclick=()=>{$('#rename').outerHTML=`<form id="rnf" style="display:flex;gap:6px;padding:4px"><input value="${esc(mem(S.me).name)}" style="flex:1;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);font-size:16px"><button class="btn lime" style="min-height:40px">好</button></form>`;
-    $('#rnf').onsubmit=ev=>{ev.preventDefault();const v=ev.target[0].value.trim();if(v){mem(S.me).name=v.slice(0,12);save();rerenderAll()}m.hidden=true}};
+  $('#rename').onclick=()=>{m.hidden=true;
+    dlg(`<h3>改我的名字</h3><p style="margin:-6px 0 14px;color:var(--mut);font-size:14px">同事在聊天、排程裡看到的會是這個名字。</p>
+    <label class="fld">名字（最多 20 個字）<input name="nm" value="${esc(mem(S.me).name)}" maxlength="20" autocomplete="nickname"></label>
+    <div class="acts"><button type="button" class="btn sp" id="rnX">取消</button><button class="btn lime">儲存</button></div>`,true);
+    const F=$('#dlg');setTimeout(()=>{F.nm.focus();F.nm.select()},50);$('#rnX').onclick=close;
+    F.onsubmit=ev=>{ev.preventDefault();const v=F.nm.value.trim();if(!v)return toast('名字不能空白');mem(S.me).name=v.slice(0,20);save();rerenderAll();close();toast('已改名為 '+mem(S.me).name)}};
 };
 document.addEventListener('click',e=>{if(!e.composedPath().some(n=>n.id==='menu'||n.id==='meBtn'))$('#menu').hidden=true});
 
