@@ -83,6 +83,7 @@ body.chat-open main{margin-right:400px}
 .thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
 .th{position:relative;aspect-ratio:4/5;border-radius:8px;overflow:hidden;background:var(--tray);cursor:grab}
 .th img{width:100%;height:100%;object-fit:cover;display:block}
+.thv{position:absolute;left:3px;top:3px;font-size:10.5px;background:rgba(0,0,0,.7);color:#fff;border-radius:99px;padding:0 6px}
 .th em{position:absolute;left:3px;bottom:3px;font-style:normal;font-size:10.5px;font-weight:700;background:var(--lime);color:var(--limeInk);border-radius:99px;padding:0 6px}
 .th button{position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1;padding:0}
 .vrow{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px}.vrow span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -721,9 +722,9 @@ function confirmBtn(b,label,fn){b.onclick=()=>{if(b.dataset.sure)fn();else{b.dat
 
 function openPost(id,date){
   cur=id?{...S.posts.find(p=>p.id===id)}:{id:'',date,time:'12:00',type:'ig',head:'',cap:'',status:'draft',owner:S.me,ord:99,img:''};
-  let imgs=pimgs(cur);
+  let imgs=pslides(cur);
   const fx=id?(S.igfb||[]).filter(f=>f.post===id&&f.kind==='fix'&&!f.done):[];
-  dlg(`<div><div id="pv"></div><div class="thumbs" id="thumbs"></div><label class="btn" style="display:flex;justify-content:center;margin-top:10px">上傳圖片（可多選）<input type="file" accept="image/*" id="pimg" multiple hidden></label><p class="sample" id="pimgN" style="margin:6px 0 0"></p><div id="vbox"></div></div>
+  dlg(`<div><div id="pv"></div><div class="thumbs" id="thumbs"></div><label class="btn" style="display:flex;justify-content:center;margin-top:10px">上傳照片或影片（可多選）<input type="file" accept="image/*,video/*" id="pimg" multiple hidden></label><p class="sample" id="pimgN" style="margin:6px 0 0"></p><div id="vbox"></div></div>
   <div><h3>${id?'編輯貼文':'新增貼文'}</h3>
     ${fx.length?`<div class="pfb"><b>主管要修改 ${fx.length} 則</b>${fx.map(f=>`<p><span class="wh">${esc(igWhere(f))}</span>${esc(f.text)}</p>`).join('')}</div>`:''}
     <label class="fld">重點文字 / 標題<input name="head" value="${esc(cur.head)}"></label>
@@ -735,11 +736,11 @@ function openPost(id,date){
     <div class="acts">${id?'<button type="button" class="btn red" id="del">刪除</button>':''}
       <button type="button" class="btn" id="cp">複製文案</button>${id?'<button type="button" class="btn" id="share">丟到聊天討論</button>':''}
       <button type="button" class="btn sp" id="cancel">取消</button><button class="btn lime">儲存</button></div></div>`);
-  const F=$('#dlg'),setImgs=v=>{imgs=v;cur.img=imgs[0]||'';cur.more=imgs.slice(1)};
+  const F=$('#dlg'),setImgs=v=>{imgs=v;cur.img=imgs[0]?.src||'';cur.v0=imgs[0]?.vid||null;cur.more=imgs.slice(1).map(x=>x.vid?{src:x.src,vid:x.vid}:x.src)};
   const pv=()=>{Object.assign(cur,{head:F.head.value,cap:F.cap.value,type:F.type.value});$('#pv').innerHTML=`<div class="card" style="cursor:default">${visual(cur)}</div>`};
-  const thumbs=()=>{$('#thumbs').innerHTML=imgs.length>1?imgs.map((src,i)=>`<div class="th" data-i="${i}"><img src="${esc(src)}" alt="第 ${i+1} 張">${i?'':'<em>封面</em>'}<button type="button" data-rm="${i}" aria-label="移除第 ${i+1} 張">×</button></div>`).join(''):'';
-    $('#pimgN').textContent=imgs.length>1?`${imgs.length} 張・拖曳換順序，第一張是封面`:imgs.length?'':'IG 輪播最多 20 張';
-    if($('#rmImg'))$('#rmImg').remove();if(imgs.length===1)$('#pimgN').insertAdjacentHTML('beforebegin','<button type="button" class="btn" id="rmImg" style="width:100%;margin-top:6px">移除圖片</button>');
+  const thumbs=()=>{$('#thumbs').innerHTML=imgs.length>1?imgs.map((x,i)=>`<div class="th" data-i="${i}"><img src="${esc(x.src)}" alt="第 ${i+1} 張">${x.vid?'<b class="thv">▶ 影片</b>':''}${i?'':'<em>封面</em>'}<button type="button" data-rm="${i}" aria-label="移除第 ${i+1} 張">×</button></div>`).join(''):'';
+    $('#pimgN').textContent=imgs.length>1?`${imgs.length} 張・拖曳換順序，第一張是封面`:imgs.length?'':'照片和影片可以混著放，IG 輪播最多 20 張';
+    if($('#rmImg'))$('#rmImg').remove();if(imgs.length===1)$('#pimgN').insertAdjacentHTML('beforebegin','<button type="button" class="btn" id="rmImg" style="width:100%;margin-top:6px">移除</button>');
     if($('#rmImg'))$('#rmImg').onclick=()=>{setImgs([]);thumbs();pv()}};
   const vbox=()=>{const on=F.type.value==='reel';$('#locF').hidden=TYPES[F.type.value][2]!=='ig';
     $('#vbox').innerHTML=!on?'':cur.video?`<div class="vrow">🎬 <span>${esc(cur.video.name||'Reels 影片')}</span><button type="button" class="btn" id="vrm">移除影片</button></div>`
@@ -749,7 +750,11 @@ function openPost(id,date){
   pv();thumbs();vbox();F.oninput=e=>{pv();if(e.target.name==='type')vbox()};
   if(window.Sortable)Sortable.create($('#thumbs'),{animation:150,delay:150,delayOnTouchOnly:true,onEnd:()=>{setImgs([...$('#thumbs').children].map(x=>imgs[+x.dataset.i]));thumbs();pv()}});
   $('#thumbs').onclick=e=>{const b=e.target.closest('[data-rm]');if(!b)return;const v=imgs.slice();v.splice(+b.dataset.rm,1);setImgs(v);thumbs();pv()};
-  $('#pimg').onchange=async e=>{const fs=[...e.target.files];let v=imgs.slice();for(const f of fs){if(v.length>=20){toast('最多 20 張');break}try{v.push(await shrink(f,1080))}catch(_){toast('有一張圖讀不到')}}setImgs(v);thumbs();pv();e.target.value=''};
+  $('#pimg').onchange=async e=>{const fs=[...e.target.files];e.target.value='';let v=imgs.slice();
+    for(const f of fs){if(v.length>=20){toast('最多 20 張');break}
+      try{if(f.type.startsWith('video/')){toast('影片上傳中…');const src=await videoPoster(f);v.push({src,vid:await putVideo(f)})}else v.push({src:await shrink(f,1080),vid:null})}
+      catch(err){toast((f.type.startsWith('video/')?'影片':'圖片')+'放不上去：'+(err?.message||'請再試一次'))}}
+    setImgs(v);thumbs();pv()};
   $('#cancel').onclick=close;
   $('#cp').onclick=()=>{navigator.clipboard?.writeText(F.cap.value).then(()=>toast('文案已複製'),()=>toast('無法複製，請手動選取'))};
   if($('#del'))confirmBtn($('#del'),'再按一次確認刪除',()=>{S.posts=S.posts.filter(p=>p.id!==id);save();close();route();toast('已刪除')});
@@ -757,7 +762,7 @@ function openPost(id,date){
   F.onsubmit=e=>{e.preventDefault();commit();close();toast('已儲存')};
 }
 function commit(){const F=$('#dlg');['head','cap','date','time','type','status','owner','loc'].forEach(k=>cur[k]=F[k].value);
-  if(!cur.more||!cur.more.length)delete cur.more;if(!cur.loc)delete cur.loc;if(cur.type!=='reel'||!cur.video)delete cur.video;
+  if(!cur.more||!cur.more.length)delete cur.more;if(!cur.v0)delete cur.v0;if(!cur.loc)delete cur.loc;if(cur.type!=='reel'||!cur.video)delete cur.video;
   if(!cur.id){cur.id=uid();S.posts.push(cur)}else S.posts[S.posts.findIndex(p=>p.id===cur.id)]=cur;save();route()}
 
 /* ---------- export ---------- */
@@ -1037,8 +1042,8 @@ const IG_RUN=function(D,M){
   const md=d=>{const a=d.split('-');return (+a[1])+'/'+(+a[2])};
   const mmss=s=>{s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
   const parseSec=v=>{v=String(v||'').trim().replace('：',':');if(!v)return null;const m=v.match(/^(\d+):(\d{1,2})$/);if(m)return (+m[1])*60+(+m[2]);const n=parseFloat(v);return isNaN(n)?null:Math.round(n)};
-  const isReel=p=>p.t==='reel',isCar=p=>!isReel(p)&&p.imgs.length>1;
-  const where=f=>f.sec!=null&&f.sec!==''?'影片 '+mmss(f.sec):f.slide?'第 '+f.slide+' 張':'整篇';
+  const isReel=p=>p.t==='reel',isCar=p=>!isReel(p)&&p.imgs.length>1,vOf=(p,i)=>(p.vs||[])[i]||'';
+  const where=f=>{const s=f.sec!=null&&f.sec!=='';return f.slide?'第 '+f.slide+' 張'+(s?' '+mmss(f.sec):''):s?'影片 '+mmss(f.sec):'整篇'};
   const label=p=>p?md(p.date)+' '+(p.head||(p.cap||'').slice(0,14)||'貼文'):'';
   const tags=t=>E(t).replace(/(^|\s)([#＃@][^\s#＃@]+)/g,'$1<span class="tag">$2</span>');
   const avIn=()=>P.av?`<img src="${E(P.av)}" alt="">`:E((P.user||'?')[0].toUpperCase());
@@ -1067,7 +1072,7 @@ const IG_RUN=function(D,M){
     <div class="tabs" role="tablist"><button role="tab" data-tab="grid" class="${tab==='grid'?'on':''}" aria-label="全部貼文">${I.grid}</button><button role="tab" data-tab="reels" class="${tab==='reels'?'on':''}" aria-label="Reels">${I.reels}</button></div>`}
   function tile(p){const ok=okOf(p.id),fx=fixesOf(p.id).filter(f=>!f.done).length,fut=p.date>=D.today;
     const cov=p.imgs[0]?`<img src="${E(p.imgs[0])}" alt="" loading="lazy">`:p.v?`<video src="${E(p.v)}#t=0.5" muted playsinline preload="metadata"></video>`:`<div class="tx" style="background:${E(p.c)}">${E(p.head||(p.cap||'').slice(0,40))}</div>`;
-    return `<button class="tile" data-o="${E(p.id)}" aria-label="${E(label(p))}">${cov}${isReel(p)?`<i class="ic">${I.play}</i>`:isCar(p)?`<i class="ic">${I.car}</i>`:''}${fut?`<span class="when">${md(p.date)}</span>`:''}${ok?'<span class="mk ok">✓</span>':fx?`<span class="mk fx">要改 ${fx}</span>`:''}</button>`}
+    return `<button class="tile" data-o="${E(p.id)}" aria-label="${E(label(p))}">${cov}${isReel(p)||(!isCar(p)&&vOf(p,0))?`<i class="ic">${I.play}</i>`:isCar(p)?`<i class="ic">${I.car}</i>`:''}${fut?`<span class="when">${md(p.date)}</span>`:''}${ok?'<span class="mk ok">✓</span>':fx?`<span class="mk fx">要改 ${fx}</span>`:''}</button>`}
   function gridHtml(){const L=tab==='reels'?posts.filter(isReel):posts;return L.map(tile).join('')||`<p class="empty">${tab==='reels'?'這段時間沒有 Reels':'還沒有貼文'}</p>`}
   function paint(){
     A.innerHTML=`<div class="col"><div class="chrome" id="chr">${chrome()}</div>${!team&&st.hint?`<div class="hint" id="hint"><span>點每一篇貼文，看完按「沒問題」或「要修改」。輪播可以指定第幾張，Reels 可以指定第幾秒。</span><button data-act="hint" aria-label="關閉提示">×</button></div>`:''}
@@ -1080,7 +1085,7 @@ const IG_RUN=function(D,M){
   function media(p){
     if(isReel(p))return `<div class="rv">${p.v?`<video id="vid" src="${E(p.v)}" controls playsinline preload="metadata"${p.imgs[0]?` poster="${E(p.imgs[0])}"`:''}></video>`:`${p.imgs[0]?`<img src="${E(p.imgs[0])}" alt="Reels 封面">`:`<div class="tx big" style="background:${E(p.c)}">${E(p.head)}</div>`}<span class="nov">還沒上傳影片，先看封面</span>`}</div>`;
     const n=p.imgs.length;
-    return `<div class="car"><div class="trk" id="trk">${n?p.imgs.map((s,i)=>`<img src="${E(s)}" alt="第 ${i+1} 張"${i?' loading="lazy"':''}>`).join(''):`<div class="tx big" style="background:${E(p.c)}">${E(p.head||'')}</div>`}</div>${n>1?`<span class="cnt" id="cnt">1/${n}</span><button class="nv l" data-act="sl" data-d="-1" aria-label="上一張">‹</button><button class="nv r" data-act="sl" data-d="1" aria-label="下一張">›</button>`:''}</div>`}
+    return `<div class="car"><div class="trk" id="trk">${n?p.imgs.map((s,i)=>vOf(p,i)?`<video data-i="${i}" src="${E(vOf(p,i))}" poster="${E(s)}" controls playsinline loop preload="metadata"></video>`:`<img src="${E(s)}" alt="第 ${i+1} 張"${i?' loading="lazy"':''}>`).join(''):`<div class="tx big" style="background:${E(p.c)}">${E(p.head||'')}</div>`}</div>${n>1?`<span class="cnt" id="cnt">1/${n}</span><button class="nv l" data-act="sl" data-d="-1" aria-label="上一張">‹</button><button class="nv r" data-act="sl" data-d="1" aria-label="下一張">›</button>`:''}</div>`}
   const slideIdx=()=>{const t=$('#trk');return t&&t.clientWidth?Math.round(t.scrollLeft/t.clientWidth)+1:1};
   function bar(p){
     if(team)return '<button class="rb sec" data-act="edit">在排程裡編輯這篇</button>';
@@ -1100,7 +1105,7 @@ const IG_RUN=function(D,M){
       <div class="bar" id="bar">${bar(p)}</div>`;
     el.hidden=false;document.body.classList.add('lock');
     const t=$('#trk');if(t){const im=t.querySelector('img');if(im){const fit=()=>{if(im.naturalWidth){const r=Math.min(1.91,Math.max(.8,im.naturalWidth/im.naturalHeight));t.style.aspectRatio=r}};im.complete?fit():im.onload=fit}
-      if(n>1)t.onscroll=()=>{const i=slideIdx();$('#cnt').textContent=i+'/'+n;[...$('#dts').children].forEach((d,k)=>d.classList.toggle('on',k===i-1))}}
+      if(n>1)t.onscroll=()=>{const i=slideIdx();t.querySelectorAll('video').forEach(v=>{if(+v.dataset.i!==i-1)v.pause()});$('#cnt').textContent=i+'/'+n;[...$('#dts').children].forEach((d,k)=>d.classList.toggle('on',k===i-1))}}
     requestAnimationFrame(()=>{const c=$('#cap');if(c&&c.scrollHeight>c.clientHeight+2)$('#mo').hidden=false});
     if(team)try{parent.postMessage({ig:'open',id},'*')}catch(e){}
     $('#ps').scrollTop=0;el.querySelector('[data-act=back]').focus({preventScroll:true})}
@@ -1108,10 +1113,12 @@ const IG_RUN=function(D,M){
   function sheet(html){const s=$('#sheet');s.innerHTML=`<div class="sh" role="dialog" aria-modal="true">${html}</div>`;s.hidden=false;const f=s.querySelector('textarea,input');if(f)setTimeout(()=>f.focus(),60)}
   const closeSheet=()=>{$('#sheet').hidden=true;$('#sheet').innerHTML=''};
   function nameSheet(then){after=then;sheet(`<h3>先留個名字</h3><p>團隊才知道是誰的意見，只要填一次。</p><label class="fl">你的名字<input id="nm" maxlength="20" placeholder="例如：Kevin" value="${E(st.name)}"></label><div class="sr"><button class="rb sec" data-act="close">取消</button><button class="rb pri" data-act="nameok">確定</button></div>`)}
-  function fixSheet(p){const vid=$('#vid'),n=p.imgs.length;if(vid)vid.pause();pick=isReel(p)||n<2?0:slideIdx();
+  const slideVid=i=>{const t=$('#trk');return t&&t.querySelector(`video[data-i="${i}"]`)};
+  function secRow(v,hasVid){return `<label class="fl" id="secF"${hasVid?'':' hidden'}>影片第幾秒<span class="row"><input id="sec" inputmode="decimal" placeholder="例如 0:07" value="${v&&v.currentTime>0?mmss(v.currentTime):''}"><button class="chip" data-act="now">用目前播放秒數</button></span></label>`}
+  function fixSheet(p){const n=p.imgs.length;pick=isReel(p)||n<2?0:slideIdx();const vid=isReel(p)?$('#vid'):slideVid(Math.max(0,pick-1));document.querySelectorAll('#post video').forEach(v=>v.pause());
     sheet(`<h3>哪裡要改？</h3>
-      ${isReel(p)?`<label class="fl">影片第幾秒<span class="row"><input id="sec" inputmode="decimal" placeholder="例如 0:07" value="${vid&&vid.currentTime>0?mmss(vid.currentTime):''}">${vid?'<button class="chip" data-act="now">用目前播放秒數</button>':''}</span></label>`
-        :n>1?`<div class="fl">選要改的那一張<div class="pick"><button class="pk${pick===0?' on':''}" data-pk="0">整篇</button>${p.imgs.map((s,i)=>`<button class="pk${pick===i+1?' on':''}" data-pk="${i+1}" aria-label="第 ${i+1} 張"><img src="${E(s)}" alt=""><i>${i+1}</i></button>`).join('')}</div></div>`:''}
+      ${isReel(p)?`<label class="fl" id="secF">影片第幾秒<span class="row"><input id="sec" inputmode="decimal" placeholder="例如 0:07" value="${vid&&vid.currentTime>0?mmss(vid.currentTime):''}">${vid?'<button class="chip" data-act="now">用目前播放秒數</button>':''}</span></label>`
+        :n>1?`<div class="fl">選要改的那一張<div class="pick"><button class="pk${pick===0?' on':''}" data-pk="0">整篇</button>${p.imgs.map((s,i)=>`<button class="pk${pick===i+1?' on':''}" data-pk="${i+1}" aria-label="第 ${i+1} 張${vOf(p,i)?'（影片）':''}"><img src="${E(s)}" alt=""><i>${vOf(p,i)?'▶ ':''}${i+1}</i></button>`).join('')}</div></div>${secRow(vid,pick>0&&vOf(p,pick-1))}`:vOf(p,0)?secRow(slideVid(0),true):''}
       <label class="fl">要改什麼<textarea id="fbt" rows="3" maxlength="1000" placeholder="${isReel(p)?'例如：這裡的字幕有錯字':'例如：價格的字太小'}"></textarea></label>
       <label class="fl">你的名字<input id="nm" maxlength="20" placeholder="例如：Kevin" value="${E(st.name)}"></label>
       <div class="sr"><button class="rb sec" data-act="close">取消</button><button class="rb pri" data-act="sendfix">送出意見</button></div>`)}
@@ -1134,7 +1141,7 @@ const IG_RUN=function(D,M){
   document.addEventListener('click',async e=>{
     const o=e.target.closest('[data-o]');if(o)return openPost(o.dataset.o);
     const tb=e.target.closest('[data-tab]');if(tb){tab=tb.dataset.tab;$('#prof').innerHTML=profile();$('#grid').innerHTML=gridHtml();return}
-    const pk=e.target.closest('[data-pk]');if(pk){pick=+pk.dataset.pk;document.querySelectorAll('[data-pk]').forEach(b=>b.classList.toggle('on',b===pk));return}
+    const pk=e.target.closest('[data-pk]');if(pk){pick=+pk.dataset.pk;document.querySelectorAll('[data-pk]').forEach(b=>b.classList.toggle('on',b===pk));const p=byId(cur),sf=$('#secF');if(sf&&p){const has=pick>0&&!!vOf(p,pick-1);sf.hidden=!has;if(!has)$('#sec').value='';else{const v=slideVid(pick-1);$('#sec').value=v&&v.currentTime>0?mmss(v.currentTime):''}}return}
     if(e.target===$('#sheet'))return closeSheet();
     const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,p=cur&&byId(cur);
     if(a==='theme'){st.theme=root.dataset.th==='dark'?'light':'dark';root.dataset.th=st.theme;keep();$('#chr').innerHTML=chrome()}
@@ -1148,10 +1155,10 @@ const IG_RUN=function(D,M){
     else if(a==='fix'&&p)fixSheet(p);
     else if(a==='nextp'&&p){const i=posts.indexOf(p),nx=posts.slice(i+1).concat(posts.slice(0,i)).find(x=>!okOf(x.id)&&!fixesOf(x.id).length)||posts[(i+1)%posts.length];openPost(nx.id)}
     else if(a==='close')closeSheet();
-    else if(a==='now'){const v=$('#vid');if(v)$('#sec').value=mmss(v.currentTime)}
+    else if(a==='now'){const p=byId(cur),v=p&&isReel(p)?$('#vid'):slideVid(Math.max(0,pick-1));if(v)$('#sec').value=mmss(v.currentTime);else toast('先播放影片再按')}
     else if(a==='nameok'){const v=$('#nm').value.trim();if(!v)return $('#nm').focus();st.name=v;keep();closeSheet();if(after){const f=after;after=null;f()}}
     else if(a==='sendfix'&&p){const text=$('#fbt').value.trim(),nm=$('#nm').value.trim();if(!text){$('#fbt').focus();return toast('寫一下要改什麼')}if(!nm){$('#nm').focus();return toast('留個名字，團隊才知道是誰')}
-      st.name=nm;const ex={text};if(isReel(p)){const s=parseSec(($('#sec')||{}).value);if(s!=null)ex.sec=s}else ex.slide=pick;closeSheet();add('fix',p,ex)}
+      st.name=nm;const ex={text};const sf=$('#secF'),sv=sf&&!sf.hidden?parseSec($('#sec').value):null;if(sv!=null)ex.sec=sv;if(!isReel(p))ex.slide=pick;closeSheet();add('fix',p,ex)}
     else if(a==='sendall'){const t=summary();sheet(`<h3>把回饋傳給團隊</h3><p>複製這段文字，貼到 LINE 或 Email 給團隊。</p><label class="fl">回饋內容<textarea id="sum" rows="9" readonly>${E(t)}</textarea></label><div class="sr"><button class="rb sec" data-act="close">關閉</button>${navigator.share?'<button class="rb sec" data-act="natshare">分享</button>':''}<button class="rb pri" data-act="copy">複製文字</button></div>`)}
     else if(a==='copy'){const ta=$('#sum');ta.select();let ok=false;try{await navigator.clipboard.writeText(ta.value);ok=true}catch(_){try{ok=document.execCommand('copy')}catch(__){}}toast(ok?'已複製，貼到 LINE 就好':'請長按文字手動複製')}
     else if(a==='natshare'){try{await navigator.share({text:$('#sum').value})}catch(_){}}
@@ -1167,15 +1174,20 @@ function buildIG(D,M){const j=JSON.stringify(D).replace(/</g,'\\u003c'),m=JSON.s
 /* ---------- IG preview: team panel ---------- */
 let IGR='up',IGSIG='',IGOPEN=null,IGSORT=null;try{IGR=localStorage.getItem('tt-igr')||'up'}catch(e){}
 const rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join('');
-const pimgs=p=>p.img?[p.img,...(p.more||[])]:[];
+const pslides=p=>p.img?[{src:p.img,vid:p.v0||null},...(p.more||[]).map(x=>typeof x==='string'?{src:x,vid:null}:{src:x.src,vid:x.vid||null})]:[];
+const pimgs=p=>pslides(p).map(x=>x.src);
+function videoPoster(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.onerror=()=>{URL.revokeObjectURL(u);no(new Error('這個影片格式讀不到'))};
+  v.onloadeddata=()=>{v.currentTime=Math.min(.5,(v.duration||1)/2)};
+  v.onseeked=()=>{const k=Math.min(1,1080/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82))};
+  v.src=u})}
 const IGPD={user:'tuantuan_eshop',dn:'TUANTUAN ESHOP',bio:'精品選物｜設計師品牌\n線上商店每週上新',link:'',posts:'',fol:'',fing:'',av:''};
 const igp=()=>({...IGPD,...(S.igp||{})});
-const igWhere=f=>f.sec!=null&&f.sec!==''?`影片 ${Math.floor(f.sec/60)}:${pad(f.sec%60)}`:f.slide?`第 ${f.slide} 張`:'整篇';
+const igWhere=f=>{const s=f.sec!=null&&f.sec!=='',t=s?`${Math.floor(f.sec/60)}:${pad(f.sec%60)}`:'';return f.slide?`第 ${f.slide} 張${s?' '+t:''}`:s?`影片 ${t}`:'整篇'};
 const igAgo=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'剛剛':m<60?`${m} 分鐘前`:m<1440?`${Math.round(m/60)} 小時前`:`${Math.round(m/1440)} 天前`};
 function igApproved(id){let s=false;(S.igfb||[]).filter(f=>f.post===id).sort((a,b)=>a.at-b.at).forEach(f=>{if(f.kind==='ok')s=true;else if(f.kind==='unok')s=false});return s}
 function igPosts(){const t=ymd(new Date());return S.posts.filter(p=>TYPES[p.type]?.[2]==='ig'&&p.type!=='story'&&(IGR==='all'||p.date>=t)).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time))}
 async function igData(embed){const P=igp(),posts=[];
-  for(const p of igPosts())posts.push({id:p.id,t:p.type,date:p.date,time:p.time,head:p.head||'',cap:p.cap||'',imgs:pimgs(p),v:p.type==='reel'&&p.video?await videoURL(p.video,embed):'',loc:p.loc||'',c:TYPES[p.type][1]});
+  for(const p of igPosts())posts.push({id:p.id,t:p.type,date:p.date,time:p.time,head:p.head||'',cap:p.cap||'',imgs:pimgs(p),vs:await Promise.all(pslides(p).map(x=>x.vid?videoURL(x.vid,embed):'')),v:p.type==='reel'&&p.video?await videoURL(p.video,embed):'',loc:p.loc||'',c:TYPES[p.type][1]});
   return {p:{user:P.user,name:P.dn,bio:P.bio,link:P.link,posts:P.posts,fol:P.fol,fing:P.fing,av:P.av},posts,fb:[],today:ymd(new Date())}}
 const igOpenFix=()=>(S.igfb||[]).filter(f=>f.kind==='fix'&&!f.done).length;
 function igBadge(){const n=igOpenFix(),b=$('#igN');if(b){b.hidden=!n;b.textContent=n}}
